@@ -12,7 +12,7 @@ A native macOS front end for [qemu-ios](https://github.com/samhenrigold/qemu-ios
 - Receives and displays copied BGRA framebuffer frames
 - Sends Home, Power, and volume button events through the upstream UI API
 - Stop request through the upstream QEMU UI API
-- File/folder pickers for BootROM/iBoot, NAND directory, and NOR image
+- File/folder pickers for BootROM, base NAND, writable NAND overlay, and NOR image
 - Passes selected boot media as machine properties to QEMU
 
 ## Target and build
@@ -38,6 +38,6 @@ The upstream dylib build script currently hardcodes a macOS 12.0 deployment targ
 
 ## Current limitations
 
-Boot media can now be selected in the app. For the documented iPod Touch 2G profile, choose the S5L8720 BootROM file, extracted NAND directory (containing `cs0`–`cs3`), and NOR image. These are passed as `-M iPod-Touch,bootrom=…,nand=…,nor=…`, with `-cpu max -m 2G -audio driver=none`. Other machines may require different machine properties; a complete per-model profile catalog is still pending. No firmware or proprietary ROM images are bundled. QEMU can be started only once per app process.
+Boot media can now be selected in the app. For the documented iPod Touch 2G profile, choose the S5L8720 BootROM file, extracted base NAND directory (containing the NAND page files), a separate writable NAND overlay directory, and NOR image. These are passed as `-M iPod-Touch,bootrom=…,nand=…,nandrw=…,nor=…` with `-audio driver=none`. Keep the base NAND read-only and use a new overlay directory for guest writes. Other machines may require different machine properties; a complete per-model profile catalog is still pending. No firmware or proprietary ROM images are bundled. QEMU can be started only once per app process.
 
 No Apple firmware or proprietary ROMs are included.
