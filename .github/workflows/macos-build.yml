@@ -1,0 +1,25 @@
+name: macOS app build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Intel Catalina-targeted app
+        run: ./build.sh
+      - name: Verify app bundle
+        run: |
+          test -x build/OldiOSAttempt.app/Contents/MacOS/OldiOSAttempt
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' build/OldiOSAttempt.app/Contents/Info.plist
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: OldiOSAttempt-macOS-Intel
+          path: build/OldiOSAttempt.app
