@@ -16,18 +16,23 @@ The current upstream repository is https://github.com/samhenrigold/qemu-ios (the
 
 The C structs and function signatures were checked against the upstream public headers on 2026-12-29. The app intentionally uses the real upstream symbols rather than an invented adapter ABI.
 
-## Catalina engine build work still required
+## Catalina engine build
+
+`scripts/build-qemu-engine-catalina.sh /path/to/qemu-ios` is the Intel-Mac build entry point. It creates a dedicated `build-catalina-x86_64` directory, exports a 10.15 deployment target for QEMU and its link, patches the upstream dylib script's single hardcoded 12.0 compile flag (keeping a `.catalina-backup` beside it), builds `qemu-system-arm`, relinks the dylib, and rejects an output that is not x86_64 with a 10.15 minimum.
+
+The upstream checkout still needs its documented patched-FFmpeg, GLib and pixman development dependencies. The script does not download firmware or third-party dependencies. It modifies only `contrib/macos-app/make-dylib-macos.sh` in the supplied checkout; restore the `.catalina-backup` to undo that local patch.
+
+This is a build recipe, not a claim that the engine has already been compiled or runtime-tested on Catalina. A deployment-target check cannot detect every use of a newer API; a real boot test on macOS 10.15 is still required.
+
+## Remaining compatibility work
 
 The upstream macOS dylib script compiles its app-facing C sources with `-mmacosx-version-min=12.0`. Catalina is 10.15, so the engine needs a genuine compatibility build. Lowering that flag alone is not proof of compatibility: linked libraries and any APIs used by QEMU or its macOS glue must also support 10.15.
 
 Next steps:
 
 1. Pin the upstream commit used for the engine.
-2. Build x86_64 dependencies and QEMU with a 10.15 deployment target.
-3. Audit availability of APIs introduced after 10.15 and replace/guard them.
-4. Make the upstream dylib script accept a deployment-target setting and verify every linked Mach-O minimum OS version.
-5. Add per-machine boot profiles for firmware and NAND paths. The first iPod touch 2G setup exposes BootROM, base NAND, writable NAND overlay, and NOR-image pickers. The base NAND stays separate from guest writes.
-6. Test on a Catalina Intel Mac.
+2. Audit availability of APIs introduced after 10.15 and replace/guard them.
+3. Test the built dylib and a real guest boot on a Catalina Intel Mac.
 
 ## Runtime safety
 
