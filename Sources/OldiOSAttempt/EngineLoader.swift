@@ -92,6 +92,11 @@ final class EngineLoader {
         handle = library
 
         let versionFn: (@convention(c) () -> UInt32) = try symbol("qemu_ios_api_version", as: (@convention(c) () -> UInt32).self)
+        apiVersion = versionFn()
+        let major = apiVersion >> 16
+        let minor = apiVersion & 0xffff
+        guard major == 2 && minor >= 6 else { throw EngineError.incompatibleAPI(apiVersion) }
+
         let infoFn: (@convention(c) (Int32) -> UnsafePointer<QemuIosDeviceInfo>?) = try symbol("qemu_ios_device_info_at", as: (@convention(c) (Int32) -> UnsafePointer<QemuIosDeviceInfo>?).self)
         mainFunction = try symbol("qemu_ios_main", as: (@convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32).self)
         buttonFunction = try symbol("qemu_ios_ui_button", as: (@convention(c) (Int32, Bool) -> Void).self)
@@ -100,11 +105,6 @@ final class EngineLoader {
         readyFunction = try symbol("qemu_ios_ui_ready", as: (@convention(c) () -> Bool).self)
         attachFunction = try symbol("qemu_ios_ui_attach", as: (@convention(c) (@convention(c) (UnsafeMutableRawPointer?) -> Void, UnsafeMutableRawPointer?) -> Void).self)
         frameFunction = try symbol("qemu_ios_ui_frame", as: (@convention(c) (UnsafeMutablePointer<UnsafeRawPointer?>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<UInt64>?) -> Bool).self)
-
-        apiVersion = versionFn()
-        let major = apiVersion >> 16
-        let minor = apiVersion & 0xffff
-        guard major == 2 && minor >= 6 else { throw EngineError.incompatibleAPI(apiVersion) }
 
         var found: [EmulatedDevice] = []
         for index in 0..<128 {
