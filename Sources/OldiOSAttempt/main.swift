@@ -214,6 +214,8 @@ final class EmulatorViewController: NSViewController {
             machinePopup.removeAllItems()
             machinePopup.addItems(withTitles: engine.devices.map(\.displayName))
             machinePopup.isEnabled = true
+            machinePopup.target = self
+            machinePopup.action = #selector(machineSelectionChanged)
             status.stringValue = String(format: "Loaded qemu-ios API %u.%u · %d supported devices",
                                         engine.apiVersion >> 16, engine.apiVersion & 0xffff, engine.devices.count)
             updateDeviceDetails()
@@ -228,6 +230,8 @@ final class EmulatorViewController: NSViewController {
         return engine.devices[index]
     }
 
+    @objc private func machineSelectionChanged() { updateDeviceDetails() }
+
     private func updateDeviceDetails() {
         guard let device = selectedDevice else { return }
         let orientation = device.orientation == 0 ? "portrait" : "landscape"
@@ -239,7 +243,23 @@ final class EmulatorViewController: NSViewController {
     }
 
     @objc private func startDevice() {
-        guard let device = selectedDevice else { return }
+        guard let device = selectedDevice else {
+            status.stringValue = "Choose a device after loading the QEMU engine."
+            return
+        }
+        let requiredPaths = [("BootROM", bootromField.stringValue),
+                             ("Base NAND", nandField.stringValue),
+                             ("NAND overlay", nandOverlayField.stringValue),
+                             ("NOR", norField.stringValue)]
+        let missing = requiredPaths.filter { !$0.1.isEmpty && !FileManager.default.fileExists(atPath: $0.1) }
+        if let invalid = missing.first {
+            status.stringValue = "\\(invalid.0) path does not exist: \\(invalid.1)"
+            return
+        }
+        if !nandField.stringValue.isEmpty && nandField.stringValue == nandOverlayField.stringValue {
+            status.stringValue = "Base NAND and writable NAND overlay must be separate paths."
+            return
+        }
         do {
             try engine.start(machine: device.machine, bootrom: bootromField.stringValue, nand: nandField.stringValue, nandOverlay: nandOverlayField.stringValue, nor: norField.stringValue)
             status.stringValue = "Starting \(device.machine)…"
@@ -255,6 +275,7 @@ final class EmulatorViewController: NSViewController {
             guard let self else { timer.invalidate(); return }
             if !self.engine.isRunning {
                 self.status.stringValue = "QEMU process stopped."
+                self.startButtonEnablement(running: false)
                 timer.invalidate()
             }
         }
@@ -263,6 +284,13 @@ final class EmulatorViewController: NSViewController {
     @objc private func stopDevice() {
         engine.stop()
         status.stringValue = "Stop requested."
+        startButtonEnablement(running: false)
+    }
+
+    private func startButtonEnablement(running: Bool) {
+        // Keep the engine lifecycle visible in the status line; QEMU itself
+        // remains responsible for completing the asynchronous stop request.
+        if !running { statusTimer?.invalidate() }
     }
 
     @objc private func homeButton() { engine.button(0, down: true); engine.button(0, down: false) }
