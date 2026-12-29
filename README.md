@@ -1,23 +1,25 @@
 # OldiOSAttempt
 
-A native macOS front end for an iOS-device emulation experiment based on [qemu-ios](https://github.com/blake-lucas/qemu-ios).
+A native macOS front end for [qemu-ios](https://github.com/samhenrigold/qemu-ios), the QEMU fork for legacy Apple devices.
+
+## Current features
+
+- Native AppKit window (not a browser wrapper)
+- Loads the upstream `libqemu-arm.dylib` directly with `dlopen`
+- Checks the qemu-ios C API major version
+- Discovers supported machine names and screen/feature metadata through the upstream device-info API
+- Selects a machine and starts the QEMU event loop on a background thread
+- Sends Home, Power, and volume button events through the upstream UI API
+- Stop request through the upstream QEMU UI API
 
 ## Target
 
 - macOS 10.15 Catalina or later
-- Intel x86_64 Macs (including the 2012 MacBook Pro)
-- Swift + AppKit; no browser wrapper
-- QEMU engine kept separate from the UI
+- Intel x86_64
+- Swift + AppKit
+- Upstream qemu-ios engine built for the same architecture and macOS deployment target
 
-## Current status
-
-This is the initial native application scaffold. It builds a real AppKit window and provides an engine-loading boundary. It does **not** yet boot iOS: a Catalina-compatible build of the qemu-ios engine, device machine definitions, and legally obtained firmware/ROM files still need to be integrated and tested.
-
-The app deliberately does not pretend that a generic QEMU build can boot iOS. qemu-ios is a QEMU fork with its own machine support and integration requirements.
-
-## Build
-
-Install Xcode Command Line Tools on the Mac, then:
+## Build the app
 
 ```sh
 chmod +x build.sh
@@ -25,21 +27,16 @@ chmod +x build.sh
 open build/OldiOSAttempt.app
 ```
 
-The script uses the system Swift compiler and SDK. It creates an Intel app bundle and sets the deployment target to macOS 10.15.
+Put a compatible `libqemu-arm.dylib` in `OldiOSAttempt.app/Contents/Frameworks/` (or beside the app executable) before running it. The build script does not download or build QEMU automatically yet.
 
-## Engine integration boundary
+## Engine compatibility
 
-The app looks for `libqemu-ios-bridge.dylib` beside the app executable or in `Contents/Frameworks`. This is a small adapter library that we will build against the exact public C interface supplied by the selected qemu-ios revision.
+The upstream C interface is defined in `contrib/ios-app/qemu-ios-ui.h` and the macOS additions in `contrib/macos-app/qemu-macos-extras.h`. This app currently uses the stable machine discovery, main-loop, button, quit, and readiness entry points.
 
-The adapter ABI is documented in `Sources/EngineBridge/EngineBridge.h`. Keeping this adapter separate avoids guessing at upstream symbol names and lets the UI remain compatible with Catalina.
+The upstream dylib build script currently hardcodes a macOS 12.0 deployment target. It cannot be treated as a Catalina build merely by copying it: the engine and every linked dependency need to be built/tested for 10.15. See `docs/ENGINE_PORTING.md`.
 
-## Project layout
+## Current limitations
 
-- `Sources/OldiOSAttempt/` — native AppKit application
-- `Sources/EngineBridge/` — C ABI contract for the QEMU adapter
-- `build.sh` — Catalina/Intel app-bundle build
-- `docs/ENGINE_PORTING.md` — engine compatibility and integration notes
+The display framebuffer is not connected yet. The initial machine launch uses only `-M <machine>`; firmware, NAND, storage, and other per-device boot arguments still need to be supplied. A successful UI launch therefore does not yet mean iOS will boot. QEMU is a one-run-per-process engine, as documented by upstream.
 
-## Important
-
-No Apple firmware, copyrighted iOS image, or proprietary ROM is included. The project is an emulator front end, not an iOS installation image.
+No Apple firmware or proprietary ROMs are included.
