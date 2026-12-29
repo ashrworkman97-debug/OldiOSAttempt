@@ -1,20 +1,35 @@
-# qemu-ios engine porting notes
+# qemu-ios integration
 
-The UI and the emulation engine are intentionally separate. The selected upstream is https://github.com/blake-lucas/qemu-ios.
+The current upstream repository is https://github.com/samhenrigold/qemu-ios (the maintained source fork). Its public app ABI is in:
 
-## Required work
+- `contrib/ios-app/qemu-ios-ui.h`
+- `contrib/macos-app/qemu-macos-extras.h`
 
-1. Pin a specific qemu-ios commit and inspect its shipped UI header and macOS glue.
-2. Build the engine for Intel x86_64 with a macOS 10.15 deployment target.
-3. Resolve APIs introduced after Catalina and replace or conditionally compile them.
-4. Implement `libqemu-ios-bridge.dylib` against the upstream C interface. Export at minimum `oldios_bridge_abi_version()` from `EngineBridge.h`.
-5. Add machine discovery, guest lifecycle, framebuffer delivery, and touch/button input only after confirming the upstream API signatures.
-6. Test on the target 2012 Intel MacBook Pro.
+## ABI used by this app
 
-## Compatibility warning
+- `qemu_ios_api_version` — validates the major ABI version.
+- `qemu_ios_device_info_at` — enumerates supported machines and their screen metadata.
+- `qemu_ios_main` — starts QEMU on a dedicated background thread.
+- `qemu_ios_ui_ready` — guards guest input until QEMU is running.
+- `qemu_ios_ui_button` — forwards Home, Power, and volume button events.
+- `qemu_ios_ui_quit` — requests QEMU shutdown.
 
-An upstream build script targeting macOS 12.0 cannot be used unchanged for Catalina. Lowering the deployment target alone is not sufficient: every linked dependency and API call must also support 10.15.
+The C structs and function signatures were checked against the upstream public headers on 2026-12-29. The app intentionally uses the real upstream symbols rather than an invented adapter ABI.
 
-## Current limitation
+## Catalina engine build work still required
 
-This repository currently contains the native UI scaffold and adapter contract only. It does not contain a QEMU binary, a bootable machine, iOS firmware, or a working device implementation.
+The upstream macOS dylib script compiles its app-facing C sources with `-mmacosx-version-min=12.0`. Catalina is 10.15, so the engine needs a genuine compatibility build. Lowering that flag alone is not proof of compatibility: linked libraries and any APIs used by QEMU or its macOS glue must also support 10.15.
+
+Next steps:
+
+1. Pin the upstream commit used for the engine.
+2. Build x86_64 dependencies and QEMU with a 10.15 deployment target.
+3. Audit availability of APIs introduced after 10.15 and replace/guard them.
+4. Make the upstream dylib script accept a deployment-target setting and verify every linked Mach-O minimum OS version.
+5. Add the framebuffer callback and copy frames into an AppKit-backed display view.
+6. Add per-machine boot profiles for firmware and NAND paths.
+7. Test on a Catalina Intel Mac.
+
+## Runtime safety
+
+QEMU's main loop is started once per process. The UI runs it off the main AppKit thread so the window remains responsive. Input is sent only after the upstream readiness function reports the guest loop is active.
