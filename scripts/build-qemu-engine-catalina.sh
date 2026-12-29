@@ -21,7 +21,7 @@ BUILD_DIR="${BUILD_DIR:-$QEMU_DIR/build-catalina-x86_64}"
 mkdir -p "$BUILD_DIR"
 BUILD_DIR="$(cd "$BUILD_DIR" && pwd)"
 
-for tool in clang ninja meson pkg-config jq; do
+for tool in clang ninja meson pkg-config jq python3 lipo otool; do
   command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }
 done
 pkg-config --exists glib-2.0 pixman-1 || {
