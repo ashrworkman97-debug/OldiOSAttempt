@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Darwin
 
@@ -31,10 +32,7 @@ struct EmulatedDevice: Identifiable {
     let hasCompass: Bool
     let hasUSBCharger: Bool
     var id: String { machine }
-
-    var displayName: String {
-        "\(machine) — \(width) × \(height)"
-    }
+    var displayName: String { "\(machine) — \(width) × \(height)" }
 }
 
 enum EngineError: LocalizedError {
@@ -57,15 +55,24 @@ enum EngineError: LocalizedError {
     }
 }
 
+private let oldIOSFrameCallback: @convention(c) (UnsafeMutableRawPointer?) -> Void = { opaque in
+    guard let opaque else { return }
+    Unmanaged<EngineLoader>.fromOpaque(opaque).takeUnretainedValue().receiveFrame()
+}
+
 final class EngineLoader {
     private var handle: UnsafeMutableRawPointer?
     private var mainFunction: (@convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32)?
     private var buttonFunction: (@convention(c) (Int32, Bool) -> Void)?
     private var quitFunction: (@convention(c) () -> Void)?
     private var readyFunction: (@convention(c) () -> Bool)?
+    private var attachFunction: (@convention(c) (@convention(c) (UnsafeMutableRawPointer?) -> Void, UnsafeMutableRawPointer?) -> Void)?
+    private var frameFunction: (@convention(c) (UnsafeMutablePointer<UnsafeRawPointer?>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<UInt64>?) -> Bool)?
+    private var frameSerial: UInt64 = 0
     private(set) var devices: [EmulatedDevice] = []
     private(set) var apiVersion: UInt32 = 0
     private(set) var isRunning = false
+    var onFrame: ((Data, Int, Int) -> Void)?
 
     func load() throws {
         guard handle == nil else { return }
@@ -89,6 +96,8 @@ final class EngineLoader {
         buttonFunction = try symbol("qemu_ios_ui_button", as: (@convention(c) (Int32, Bool) -> Void).self)
         quitFunction = try symbol("qemu_ios_ui_quit", as: (@convention(c) () -> Void).self)
         readyFunction = try symbol("qemu_ios_ui_ready", as: (@convention(c) () -> Bool).self)
+        attachFunction = try symbol("qemu_ios_ui_attach", as: (@convention(c) (@convention(c) (UnsafeMutableRawPointer?) -> Void, UnsafeMutableRawPointer?) -> Void).self)
+        frameFunction = try symbol("qemu_ios_ui_frame", as: (@convention(c) (UnsafeMutablePointer<UnsafeRawPointer?>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<UInt64>?) -> Bool).self)
 
         apiVersion = versionFn()
         guard (apiVersion >> 16) == 2 else { throw EngineError.incompatibleAPI(apiVersion) }
@@ -120,15 +129,13 @@ final class EngineLoader {
 
     func start(machine: String) throws {
         guard !isRunning else { return }
-        guard let mainFunction else { throw EngineError.missingSymbol("qemu_ios_main") }
-        guard devices.contains(where: { $0.machine == machine }) else {
+        guard let mainFunction, devices.contains(where: { $0.machine == machine }) else {
             throw EngineError.noMachines
         }
+        attachFunction?(oldIOSFrameCallback, Unmanaged.passUnretained(self).toOpaque())
 
-        // qemu-ios owns its event loop until the guest exits. Keep argv alive
-        // for the entire call, which runs on a dedicated background thread.
         let arguments = ["qemu-ios", "-M", machine]
-        let pointers = arguments.map { strdup($0) }
+        let pointers = arguments.map { strdup($0)! }
         let argv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: pointers.count)
         for (index, pointer) in pointers.enumerated() { argv[index] = pointer }
         isRunning = true
@@ -138,6 +145,22 @@ final class EngineLoader {
             for pointer in pointers { free(pointer) }
             argv.deallocate()
             DispatchQueue.main.async { self?.isRunning = false }
+        }
+    }
+
+    fileprivate func receiveFrame() {
+        guard let frameFunction else { return }
+        var pixels: UnsafeRawPointer?
+        var width: Int32 = 0
+        var height: Int32 = 0
+        var serial = frameSerial
+        guard frameFunction(&pixels, &width, &height, &serial),
+              let pixels, width > 0, height > 0 else { return }
+        frameSerial = serial
+        let byteCount = Int(width) * Int(height) * 4
+        let data = Data(bytes: pixels, count: byteCount)
+        DispatchQueue.main.async { [weak self] in
+            self?.onFrame?(data, Int(width), Int(height))
         }
     }
 
