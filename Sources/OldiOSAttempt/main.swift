@@ -63,7 +63,8 @@ final class DeviceScreenView: NSView {
 
     private func sendTouch(_ phase: Int32, event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard imageRect.width > 0, imageRect.height > 0, imageRect.contains(point) else { return }
+        guard imageRect.width > 0, imageRect.height > 0 else { return }
+        if phase == 0 && !imageRect.contains(point) { return }
         let x = Double((point.x - imageRect.minX) / imageRect.width)
         let y = Double((point.y - imageRect.minY) / imageRect.height)
         onTouch?(phase, min(1, max(0, x)), min(1, max(0, y)))
