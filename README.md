@@ -28,7 +28,7 @@ open build/OldiOSAttempt.app
 bash scripts/verify-catalina.sh build/OldiOSAttempt.app
 ```
 
-Set `QEMU_IOS_DYLIB=/path/to/libqemu-arm.dylib` while building to bundle the engine in `Contents/Frameworks`. Otherwise, place it there manually.
+Set `QEMU_IOS_DYLIB=/path/to/libqemu-arm.dylib` while building to bundle the engine in `Contents/Frameworks`. Otherwise, place it there manually. To build the engine on the Intel Mac, use `scripts/build-qemu-engine-catalina.sh /path/to/qemu-ios`; see `docs/ENGINE_PORTING.md` for its dependency requirements and limitations.
 
 ## Engine compatibility
 
