@@ -19,11 +19,13 @@ A native macOS front end for [qemu-ios](https://github.com/samhenrigold/qemu-ios
 
 - macOS 10.15 Catalina or later, Intel x86_64
 - Swift + AppKit
+- Intel x86_64 app bundle with a verified macOS 10.15 deployment target
 
 ```sh
 chmod +x build.sh
 ./build.sh
 open build/OldiOSAttempt.app
+bash scripts/verify-catalina.sh build/OldiOSAttempt.app
 ```
 
 Set `QEMU_IOS_DYLIB=/path/to/libqemu-arm.dylib` while building to bundle the engine in `Contents/Frameworks`. Otherwise, place it there manually.
