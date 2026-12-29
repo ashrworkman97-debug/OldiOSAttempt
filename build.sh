@@ -10,7 +10,7 @@ FRAMEWORKS="$APP/Contents/Frameworks"
 rm -rf "$APP"
 mkdir -p "$MACOS" "$APP/Contents/Resources" "$FRAMEWORKS"
 
-swiftc -target x86_64-apple-macosx10.15 \
+swiftc -parse-as-library -target x86_64-apple-macosx10.15 \
   -framework AppKit -framework CoreGraphics \
   "$ROOT"/Sources/OldiOSAttempt/*.swift \
   -o "$MACOS/OldiOSAttempt"
