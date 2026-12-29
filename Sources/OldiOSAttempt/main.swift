@@ -38,12 +38,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+final class DeviceScreenView: NSView {
+    private var image: NSImage?
+
+    override var isFlipped: Bool { true }
+
+    func showFrame(_ data: Data, width: Int, height: Int) {
+        guard let provider = CGDataProvider(data: data as CFData) else { return }
+        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue |
+                                CGBitmapInfo.byteOrder32Little.rawValue)
+        guard let cgImage = CGImage(width: width, height: height,
+                                    bitsPerComponent: 8, bitsPerPixel: 32,
+                                    bytesPerRow: width * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: info, provider: provider,
+                                    decode: nil, shouldInterpolate: false,
+                                    intent: .defaultIntent) else { return }
+        image = NSImage(cgImage: cgImage, size: NSSize(width: width, height: height))
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.setFill()
+        bounds.fill()
+        guard let image else { return }
+        let imageSize = image.size
+        let scale = min(bounds.width / imageSize.width, bounds.height / imageSize.height)
+        let size = NSSize(width: imageSize.width * scale, height: imageSize.height * scale)
+        let rect = NSRect(x: (bounds.width - size.width) / 2,
+                          y: (bounds.height - size.height) / 2,
+                          width: size.width, height: size.height)
+        image.draw(in: rect)
+    }
+}
+
 final class EmulatorViewController: NSViewController {
     private let engine: EngineLoader
     private let status = NSTextField(labelWithString: "QEMU engine not loaded")
     private let machinePopup = NSPopUpButton()
     private let deviceDetails = NSTextField(labelWithString: "Load a compatible qemu-ios engine to see supported devices.")
-    private let display = NSView()
+    private let display = DeviceScreenView()
     private var statusTimer: Timer?
 
     init(engine: EngineLoader) {
@@ -108,7 +142,9 @@ final class EmulatorViewController: NSViewController {
             deviceDetails.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
         view = root
-        updateDeviceDetails()
+        engine.onFrame = { [weak self] data, width, height in
+            self?.display.showFrame(data, width: width, height: height)
+        }
     }
 
     @objc private func loadEngine() {
@@ -134,7 +170,7 @@ final class EmulatorViewController: NSViewController {
     private func updateDeviceDetails() {
         guard let device = selectedDevice else { return }
         let orientation = device.orientation == 0 ? "portrait" : "landscape"
-        var features = [orientation, device.hasCellular ? "cellular" : nil,
+        let features = [orientation, device.hasCellular ? "cellular" : nil,
                         device.hasUSBHost ? "USB host" : nil,
                         device.hasCompass ? "compass" : nil,
                         device.hasUSBCharger ? "USB charging" : nil].compactMap { $0 }
