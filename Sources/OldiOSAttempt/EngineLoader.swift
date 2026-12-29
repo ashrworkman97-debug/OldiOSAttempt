@@ -131,7 +131,7 @@ final class EngineLoader {
         return unsafeBitCast(address, to: type)
     }
 
-    func start(machine: String, bootrom: String, nand: String, nor: String) throws {
+    func start(machine: String, bootrom: String, nand: String, nandOverlay: String, nor: String) throws {
         guard !isRunning else { return }
         guard let mainFunction, devices.contains(where: { $0.machine == machine }) else {
             throw EngineError.noMachines
@@ -142,7 +142,7 @@ final class EngineLoader {
         if !bootrom.isEmpty { machineOption += ",bootrom=\(bootrom)" }
         if !nand.isEmpty { machineOption += ",nand=\(nand)" }
         if !nor.isEmpty { machineOption += ",nor=\(nor)" }
-        let arguments = ["qemu-ios", "-M", machineOption, "-cpu", "max", "-m", "2G", "-audio", "driver=none"]
+        let arguments = ["qemu-ios", "-M", machineOption, "-audio", "driver=none"]
         let pointers = arguments.map { strdup($0)! }
         let argv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: pointers.count)
         for (index, pointer) in pointers.enumerated() { argv[index] = pointer }
