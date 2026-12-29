@@ -40,8 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 final class DeviceScreenView: NSView {
     private var image: NSImage?
+    private var imageRect = NSRect.zero
+    var onTouch: ((Int32, Double, Double) -> Void)?
 
     override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
 
     func showFrame(_ data: Data, width: Int, height: Int) {
         guard let provider = CGDataProvider(data: data as CFData) else { return }
@@ -58,6 +61,18 @@ final class DeviceScreenView: NSView {
         needsDisplay = true
     }
 
+    private func sendTouch(_ phase: Int32, event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard imageRect.width > 0, imageRect.height > 0, imageRect.contains(point) else { return }
+        let x = Double((point.x - imageRect.minX) / imageRect.width)
+        let y = Double((point.y - imageRect.minY) / imageRect.height)
+        onTouch?(phase, min(1, max(0, x)), min(1, max(0, y)))
+    }
+
+    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self); sendTouch(0, event: event) }
+    override func mouseDragged(with event: NSEvent) { sendTouch(1, event: event) }
+    override func mouseUp(with event: NSEvent) { sendTouch(2, event: event) }
+
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.setFill()
         bounds.fill()
@@ -68,6 +83,7 @@ final class DeviceScreenView: NSView {
         let rect = NSRect(x: (bounds.width - size.width) / 2,
                           y: (bounds.height - size.height) / 2,
                           width: size.width, height: size.height)
+        imageRect = rect
         image.draw(in: rect)
     }
 }
@@ -144,6 +160,9 @@ final class EmulatorViewController: NSViewController {
         view = root
         engine.onFrame = { [weak self] data, width, height in
             self?.display.showFrame(data, width: width, height: height)
+        }
+        display.onTouch = { [weak engine] phase, x, y in
+            engine?.touch(phase: phase, x: x, y: y)
         }
     }
 
