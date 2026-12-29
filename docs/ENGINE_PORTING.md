@@ -26,7 +26,7 @@ Next steps:
 2. Build x86_64 dependencies and QEMU with a 10.15 deployment target.
 3. Audit availability of APIs introduced after 10.15 and replace/guard them.
 4. Make the upstream dylib script accept a deployment-target setting and verify every linked Mach-O minimum OS version.
-5. Add per-machine boot profiles for firmware and NAND paths. The first iPod Touch 2G profile now has BootROM, NAND-folder, and NOR-image pickers.
+5. Add per-machine boot profiles for firmware and NAND paths. The first iPod touch 2G setup exposes BootROM, base NAND, writable NAND overlay, and NOR-image pickers. The base NAND stays separate from guest writes.
 6. Test on a Catalina Intel Mac.
 
 ## Runtime safety
