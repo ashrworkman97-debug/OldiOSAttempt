@@ -311,7 +311,7 @@ final class EmulatorViewController: NSViewController {
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "OldiOSAttempt-Screenshot.png"
-        panel.allowedContentTypes = [.png]
+        panel.allowedFileTypes = ["png"]
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
             do {
