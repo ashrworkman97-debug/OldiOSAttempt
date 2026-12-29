@@ -93,6 +93,9 @@ final class EmulatorViewController: NSViewController {
     private let engine: EngineLoader
     private let status = NSTextField(labelWithString: "QEMU engine not loaded")
     private let machinePopup = NSPopUpButton()
+    private let bootromField = NSTextField(string: "")
+    private let nandField = NSTextField(string: "")
+    private let norField = NSTextField(string: "")
     private let deviceDetails = NSTextField(labelWithString: "Load a compatible qemu-ios engine to see supported devices.")
     private let display = DeviceScreenView()
     private var statusTimer: Timer?
@@ -129,6 +132,13 @@ final class EmulatorViewController: NSViewController {
         pickerRow.alignment = .centerY
         pickerRow.spacing = 10
 
+        let bootromRow = makePathRow(label: "BootROM / iBoot", field: bootromField, action: #selector(chooseBootrom))
+        let nandRow = makePathRow(label: "NAND folder", field: nandField, action: #selector(chooseNAND))
+        let norRow = makePathRow(label: "NOR image", field: norField, action: #selector(chooseNOR))
+        let bootHelp = NSTextField(labelWithString: "For iPod Touch 2G, choose the bootrom file, extracted NAND folder, and NOR image.")
+        bootHelp.font = .systemFont(ofSize: 11)
+        bootHelp.textColor = .secondaryLabelColor
+
         let home = NSButton(title: "Home", target: self, action: #selector(homeButton))
         let power = NSButton(title: "Power", target: self, action: #selector(powerButton))
         let volumeDown = NSButton(title: "Volume −", target: self, action: #selector(volumeDownButton))
@@ -141,7 +151,7 @@ final class EmulatorViewController: NSViewController {
         deviceDetails.lineBreakMode = .byWordWrapping
         status.textColor = .secondaryLabelColor
 
-        let stack = NSStackView(views: [title, subtitle, pickerRow, deviceDetails, display, buttons, status])
+        let stack = NSStackView(views: [title, subtitle, pickerRow, bootromRow, nandRow, norRow, bootHelp, deviceDetails, display, buttons, status])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 14
@@ -166,6 +176,34 @@ final class EmulatorViewController: NSViewController {
             engine?.touch(phase: phase, x: x, y: y)
         }
     }
+
+    private func makePathRow(label: String, field: NSTextField, action: Selector) -> NSStackView {
+        let caption = NSTextField(labelWithString: label)
+        caption.widthAnchor.constraint(equalToConstant: 125).isActive = true
+        field.placeholderString = "Choose a file or folder…"
+        field.isEditable = false
+        field.lineBreakMode = .byTruncatingMiddle
+        let browse = NSButton(title: "Browse…", target: self, action: action)
+        let row = NSStackView(views: [caption, field, browse])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        field.widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
+        return row
+    }
+
+    private func choosePath(for field: NSTextField, directory: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = !directory
+        panel.canChooseDirectories = directory
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Use"
+        if panel.runModal() == .OK, let url = panel.url { field.stringValue = url.path }
+    }
+
+    @objc private func chooseBootrom() { choosePath(for: bootromField, directory: false) }
+    @objc private func chooseNAND() { choosePath(for: nandField, directory: true) }
+    @objc private func chooseNOR() { choosePath(for: norField, directory: false) }
 
     @objc private func loadEngine() {
         do {
@@ -200,7 +238,7 @@ final class EmulatorViewController: NSViewController {
     @objc private func startDevice() {
         guard let device = selectedDevice else { return }
         do {
-            try engine.start(machine: device.machine)
+            try engine.start(machine: device.machine, bootrom: bootromField.stringValue, nand: nandField.stringValue, nor: norField.stringValue)
             status.stringValue = "Starting \(device.machine)…"
             startStatusPolling()
         } catch {
