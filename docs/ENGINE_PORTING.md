@@ -43,6 +43,6 @@ QEMU's main loop is started once per process. The UI runs it off the main AppKit
 
 ## Input, reset, and boot profiles
 
-The AppKit display view forwards key-down and key-up events using NSEvent macOS virtual keycodes through the optional `qemu_ios_ui_key_mac` entry point. The function is resolved optionally because older compatible engine builds may not export it; mouse/touch and hardware buttons remain available. The Reset control similarly uses the upstream `qemu_ios_ui_reset` symbol when exported.
+The AppKit display view forwards key-down and key-up events using NSEvent macOS virtual keycodes through the optional `qemu_ios_ui_key_mac` entry point. The function is resolved optionally because older compatible engine builds may not export it; mouse/touch and hardware buttons remain available. The Reset control similarly uses the upstream `qemu_ios_ui_reset` symbol when exported. Both symbols are resolved optionally, so an older API-compatible engine can still load without them. The display view must have keyboard focus (click the emulated screen) before Mac key events are forwarded.
 
 Boot profiles are deliberately conservative. Every discovered machine gets an automatic profile that leaves QEMU's board defaults intact. The documented iPod touch 2G machine (`iPod-Touch`) additionally gets a verified S5L8720 profile that passes `bootrom`, `nand`, `nandrw`, and `nor`. Firmware paths are always selected by the user; no ROMs are bundled and no unverified property sets are guessed for other boards.
