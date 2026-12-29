@@ -48,7 +48,7 @@ enum EngineError: LocalizedError {
         case .missingSymbol(let name):
             return "The QEMU engine is missing the required symbol \(name)."
         case .incompatibleAPI(let version):
-            return String(format: "Unsupported qemu-ios API version 0x%08x. This build expects API 2.x.", version)
+            return String(format: "Unsupported qemu-ios API version 0x%08x. This build requires qemu-ios API 2.6 or newer.", version)
         case .noMachines:
             return "The QEMU engine loaded, but it did not report any supported iOS devices."
         }
