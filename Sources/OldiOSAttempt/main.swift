@@ -301,9 +301,13 @@ final class EmulatorViewController: NSViewController {
         let nor = useTouch2GProfile ? norField.stringValue : ""
         let requiredPaths = [("BootROM", bootrom), ("Base NAND", nand),
                              ("NAND overlay", nandOverlay), ("NOR", nor)]
-        let missing = requiredPaths.filter { !$0.1.isEmpty && !FileManager.default.fileExists(atPath: $0.1) }
-        if let invalid = missing.first {
-            status.stringValue = "\(invalid.0) path does not exist: \(invalid.1)"
+        if useTouch2GProfile, let missing = requiredPaths.first(where: { $0.1.isEmpty }) {
+            status.stringValue = "The iPod touch 2G profile requires a selected \(missing.0)."
+            return
+        }
+        let invalid = requiredPaths.filter { !$0.1.isEmpty && !FileManager.default.fileExists(atPath: $0.1) }
+        if let missing = invalid.first {
+            status.stringValue = "\(missing.0) path does not exist: \(missing.1)"
             return
         }
         if !nand.isEmpty && nand == nandOverlay {
