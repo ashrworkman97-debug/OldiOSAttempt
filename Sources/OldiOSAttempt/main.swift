@@ -254,7 +254,7 @@ final class EmulatorViewController: NSViewController {
                              ("NOR", norField.stringValue)]
         let missing = requiredPaths.filter { !$0.1.isEmpty && !FileManager.default.fileExists(atPath: $0.1) }
         if let invalid = missing.first {
-            status.stringValue = "\\(invalid.0) path does not exist: \\(invalid.1)"
+            status.stringValue = "\(invalid.0) path does not exist: \(invalid.1)"
             return
         }
         if !nandField.stringValue.isEmpty && nandField.stringValue == nandOverlayField.stringValue {
@@ -316,9 +316,9 @@ final class EmulatorViewController: NSViewController {
         if panel.runModal() == .OK, let url = panel.url {
             do {
                 try data.write(to: url, options: .atomic)
-                status.stringValue = "Screenshot saved: \\(url.lastPathComponent)"
+                status.stringValue = "Screenshot saved: \(url.lastPathComponent)"
             } catch {
-                status.stringValue = "Screenshot failed: \\(error.localizedDescription)"
+                status.stringValue = "Screenshot failed: \(error.localizedDescription)"
             }
         }
     }
