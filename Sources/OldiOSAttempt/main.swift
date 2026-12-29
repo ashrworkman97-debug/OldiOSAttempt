@@ -127,6 +127,7 @@ final class EmulatorViewController: NSViewController {
         let loadButton = NSButton(title: "Load Engine", target: self, action: #selector(loadEngine))
         let startButton = NSButton(title: "Start Device", target: self, action: #selector(startDevice))
         let stopButton = NSButton(title: "Stop", target: self, action: #selector(stopDevice))
+        let screenshotButton = NSButton(title: "Save Screenshot…", target: self, action: #selector(saveScreenshot))
 
         let pickerRow = NSStackView(views: [machinePopup, loadButton, startButton, stopButton])
         pickerRow.orientation = .horizontal
@@ -145,7 +146,7 @@ final class EmulatorViewController: NSViewController {
         let power = NSButton(title: "Power", target: self, action: #selector(powerButton))
         let volumeDown = NSButton(title: "Volume −", target: self, action: #selector(volumeDownButton))
         let volumeUp = NSButton(title: "Volume +", target: self, action: #selector(volumeUpButton))
-        let buttons = NSStackView(views: [home, power, volumeDown, volumeUp])
+        let buttons = NSStackView(views: [home, power, volumeDown, volumeUp, screenshotButton])
         buttons.orientation = .horizontal
         buttons.spacing = 10
 
@@ -291,6 +292,35 @@ final class EmulatorViewController: NSViewController {
         // Keep the engine lifecycle visible in the status line; QEMU itself
         // remains responsible for completing the asynchronous stop request.
         if !running { statusTimer?.invalidate() }
+    }
+
+    @objc private func saveScreenshot() {
+        guard display.bounds.width > 0, display.bounds.height > 0 else {
+            status.stringValue = "The display is not ready for a screenshot."
+            return
+        }
+        let bitmap = display.bitmapImageRepForCachingDisplay(in: display.bounds)
+        guard let bitmap else {
+            status.stringValue = "Could not capture the emulator display."
+            return
+        }
+        display.cacheDisplay(in: display.bounds, to: bitmap)
+        guard let data = bitmap.representation(using: .png, properties: [:]) else {
+            status.stringValue = "Could not encode screenshot as PNG."
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "OldiOSAttempt-Screenshot.png"
+        panel.allowedContentTypes = [.png]
+        panel.canCreateDirectories = true
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try data.write(to: url, options: .atomic)
+                status.stringValue = "Screenshot saved: \\(url.lastPathComponent)"
+            } catch {
+                status.stringValue = "Screenshot failed: \\(error.localizedDescription)"
+            }
+        }
     }
 
     @objc private func homeButton() { engine.button(0, down: true); engine.button(0, down: false) }
