@@ -64,6 +64,8 @@ final class EngineLoader {
     private var handle: UnsafeMutableRawPointer?
     private var mainFunction: (@convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32)?
     private var buttonFunction: (@convention(c) (Int32, Bool) -> Void)?
+    private var keyFunction: (@convention(c) (Int32, Bool) -> Void)?
+    private var resetFunction: (@convention(c) () -> Void)?
     private var touchFunction: (@convention(c) (Int32, Int32, Double, Double) -> Void)?
     private var quitFunction: (@convention(c) () -> Void)?
     private var readyFunction: (@convention(c) () -> Bool)?
@@ -100,6 +102,8 @@ final class EngineLoader {
         let infoFn: (@convention(c) (Int32) -> UnsafePointer<QemuIosDeviceInfo>?) = try symbol("qemu_ios_device_info_at", as: (@convention(c) (Int32) -> UnsafePointer<QemuIosDeviceInfo>?).self)
         mainFunction = try symbol("qemu_ios_main", as: (@convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32).self)
         buttonFunction = try symbol("qemu_ios_ui_button", as: (@convention(c) (Int32, Bool) -> Void).self)
+        keyFunction = optionalSymbol("qemu_ios_ui_key_mac", as: (@convention(c) (Int32, Bool) -> Void).self)
+        resetFunction = optionalSymbol("qemu_ios_ui_reset", as: (@convention(c) () -> Void).self)
         touchFunction = try symbol("qemu_ios_ui_touch", as: (@convention(c) (Int32, Int32, Double, Double) -> Void).self)
         quitFunction = try symbol("qemu_ios_ui_quit", as: (@convention(c) () -> Void).self)
         readyFunction = try symbol("qemu_ios_ui_ready", as: (@convention(c) () -> Bool).self)
@@ -122,6 +126,11 @@ final class EngineLoader {
         }
         guard !found.isEmpty else { throw EngineError.noMachines }
         devices = found
+    }
+
+    private func optionalSymbol<T>(_ name: String, as type: T.Type) -> T? {
+        guard let handle, let address = dlsym(handle, name) else { return nil }
+        return unsafeBitCast(address, to: type)
     }
 
     private func symbol<T>(_ name: String, as type: T.Type) throws -> T {
@@ -181,6 +190,19 @@ final class EngineLoader {
     func button(_ button: Int32, down: Bool) {
         guard readyFunction?() == true else { return }
         buttonFunction?(button, down)
+    }
+
+    func key(macKeyCode: Int, down: Bool) {
+        guard readyFunction?() == true else { return }
+        keyFunction?(Int32(macKeyCode), down)
+    }
+
+    var supportsKeyboard: Bool { keyFunction != nil }
+    var supportsReset: Bool { resetFunction != nil }
+
+    func reset() {
+        guard readyFunction?() == true else { return }
+        resetFunction?()
     }
 
     func stop() {
