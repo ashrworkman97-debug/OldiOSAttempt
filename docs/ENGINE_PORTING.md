@@ -7,7 +7,7 @@ The current upstream repository is https://github.com/samhenrigold/qemu-ios (the
 
 ## ABI used by this app
 
-- `qemu_ios_api_version` — validates the major ABI version.
+- `qemu_ios_api_version` — requires API 2.6 or newer because frame retrieval was introduced in 2.6.
 - `qemu_ios_device_info_at` — enumerates supported machines and their screen metadata.
 - `qemu_ios_main` — starts QEMU on a dedicated background thread.
 - `qemu_ios_ui_ready` — guards guest input until QEMU is running.
@@ -26,9 +26,8 @@ Next steps:
 2. Build x86_64 dependencies and QEMU with a 10.15 deployment target.
 3. Audit availability of APIs introduced after 10.15 and replace/guard them.
 4. Make the upstream dylib script accept a deployment-target setting and verify every linked Mach-O minimum OS version.
-5. Add the framebuffer callback and copy frames into an AppKit-backed display view.
-6. Add per-machine boot profiles for firmware and NAND paths.
-7. Test on a Catalina Intel Mac.
+5. Add per-machine boot profiles for firmware and NAND paths. The first iPod Touch 2G profile now has BootROM, NAND-folder, and NOR-image pickers.
+6. Test on a Catalina Intel Mac.
 
 ## Runtime safety
 
