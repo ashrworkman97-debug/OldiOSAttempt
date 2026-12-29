@@ -102,7 +102,9 @@ final class EngineLoader {
         frameFunction = try symbol("qemu_ios_ui_frame", as: (@convention(c) (UnsafeMutablePointer<UnsafeRawPointer?>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<UInt64>?) -> Bool).self)
 
         apiVersion = versionFn()
-        guard (apiVersion >> 16) == 2 else { throw EngineError.incompatibleAPI(apiVersion) }
+        let major = apiVersion >> 16
+        let minor = apiVersion & 0xffff
+        guard major == 2 && minor >= 6 else { throw EngineError.incompatibleAPI(apiVersion) }
 
         var found: [EmulatedDevice] = []
         for index in 0..<128 {
@@ -129,14 +131,18 @@ final class EngineLoader {
         return unsafeBitCast(address, to: type)
     }
 
-    func start(machine: String) throws {
+    func start(machine: String, bootrom: String, nand: String, nor: String) throws {
         guard !isRunning else { return }
         guard let mainFunction, devices.contains(where: { $0.machine == machine }) else {
             throw EngineError.noMachines
         }
         attachFunction?(oldIOSFrameCallback, Unmanaged.passUnretained(self).toOpaque())
 
-        let arguments = ["qemu-ios", "-M", machine]
+        var machineOption = machine
+        if !bootrom.isEmpty { machineOption += ",bootrom=\(bootrom)" }
+        if !nand.isEmpty { machineOption += ",nand=\(nand)" }
+        if !nor.isEmpty { machineOption += ",nor=\(nor)" }
+        let arguments = ["qemu-ios", "-M", machineOption, "-cpu", "max", "-m", "2G", "-audio", "driver=none"]
         let pointers = arguments.map { strdup($0)! }
         let argv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: pointers.count)
         for (index, pointer) in pointers.enumerated() { argv[index] = pointer }
