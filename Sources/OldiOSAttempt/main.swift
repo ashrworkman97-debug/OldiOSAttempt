@@ -99,6 +99,7 @@ final class EmulatorViewController: NSViewController {
     private let machinePopup = NSPopUpButton()
     private let profilePopup = NSPopUpButton()
     private let profileDetails = NSTextField(labelWithString: "Boot profile will be selected for the chosen device.")
+    private let bootHelp = NSTextField(labelWithString: "Choose the base firmware files. Use a new, separate folder for NAND overlay so guest writes stay separate from the base NAND.")
     private let bootromField = NSTextField(string: "")
     private let nandField = NSTextField(string: "")
     private let nandOverlayField = NSTextField(string: "")
@@ -155,7 +156,6 @@ final class EmulatorViewController: NSViewController {
         let nandRow = makePathRow(label: "NAND folder", field: nandField, action: #selector(chooseNAND))
         let norRow = makePathRow(label: "NOR image", field: norField, action: #selector(chooseNOR))
         let nandOverlayRow = makePathRow(label: "NAND overlay", field: nandOverlayField, action: #selector(chooseNANDOverlay))
-        let bootHelp = NSTextField(labelWithString: "Choose the base firmware files. Use a new, separate folder for NAND overlay so guest writes stay separate from the base NAND.")
         bootHelp.font = .systemFont(ofSize: 11)
         bootHelp.textColor = .secondaryLabelColor
 
@@ -294,21 +294,24 @@ final class EmulatorViewController: NSViewController {
             status.stringValue = "Choose a device after loading the QEMU engine."
             return
         }
-        let requiredPaths = [("BootROM", bootromField.stringValue),
-                             ("Base NAND", nandField.stringValue),
-                             ("NAND overlay", nandOverlayField.stringValue),
-                             ("NOR", norField.stringValue)]
+        let useTouch2GProfile = profilePopup.titleOfSelectedItem?.contains("iPod touch 2G") == true && device.machine == "iPod-Touch"
+        let bootrom = useTouch2GProfile ? bootromField.stringValue : ""
+        let nand = useTouch2GProfile ? nandField.stringValue : ""
+        let nandOverlay = useTouch2GProfile ? nandOverlayField.stringValue : ""
+        let nor = useTouch2GProfile ? norField.stringValue : ""
+        let requiredPaths = [("BootROM", bootrom), ("Base NAND", nand),
+                             ("NAND overlay", nandOverlay), ("NOR", nor)]
         let missing = requiredPaths.filter { !$0.1.isEmpty && !FileManager.default.fileExists(atPath: $0.1) }
         if let invalid = missing.first {
             status.stringValue = "\(invalid.0) path does not exist: \(invalid.1)"
             return
         }
-        if !nandField.stringValue.isEmpty && nandField.stringValue == nandOverlayField.stringValue {
+        if !nand.isEmpty && nand == nandOverlay {
             status.stringValue = "Base NAND and writable NAND overlay must be separate paths."
             return
         }
         do {
-            try engine.start(machine: device.machine, bootrom: bootromField.stringValue, nand: nandField.stringValue, nandOverlay: nandOverlayField.stringValue, nor: norField.stringValue)
+            try engine.start(machine: device.machine, bootrom: bootrom, nand: nand, nandOverlay: nandOverlay, nor: nor)
             status.stringValue = "Starting \(device.machine)…"
             startStatusPolling()
         } catch {
