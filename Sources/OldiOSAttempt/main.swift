@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let controller = EmulatorViewController(engine: engine)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 920, height: 650),
+            contentRect: NSRect(x: 0, y: 0, width: 920, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
@@ -167,7 +167,7 @@ final class EmulatorViewController: NSViewController {
             stack.topAnchor.constraint(equalTo: root.topAnchor, constant: 22),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor, constant: -20),
             display.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            display.heightAnchor.constraint(equalToConstant: 410),
+            display.heightAnchor.constraint(equalToConstant: 330),
             deviceDetails.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
         view = root
