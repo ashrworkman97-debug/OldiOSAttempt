@@ -286,7 +286,8 @@ final class EmulatorViewController: NSViewController {
                         device.hasUSBHost ? "USB host" : nil,
                         device.hasCompass ? "compass" : nil,
                         device.hasUSBCharger ? "USB charging" : nil].compactMap { $0 }
-        deviceDetails.stringValue = "Board: \(device.board) · Screen: \(device.width) × \(device.height) · " + features.joined(separator: " · ")
+        let hostFeatures = [engine.supportsKeyboard ? "Mac keyboard input" : nil, engine.supportsReset ? "reset control" : nil].compactMap { $0 }
+        deviceDetails.stringValue = "Board: \(device.board) · Screen: \(device.width) × \(device.height) · " + (features + hostFeatures).joined(separator: " · ") + (engine.supportsKeyboard ? " · Click display to type" : "")
     }
 
     @objc private func startDevice() {
