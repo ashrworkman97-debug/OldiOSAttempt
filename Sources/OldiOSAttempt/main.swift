@@ -42,6 +42,7 @@ final class DeviceScreenView: NSView {
     private var image: NSImage?
     private var imageRect = NSRect.zero
     var onTouch: ((Int32, Double, Double) -> Void)?
+    var onKey: ((Int, Bool) -> Void)?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -70,6 +71,9 @@ final class DeviceScreenView: NSView {
         onTouch?(phase, min(1, max(0, x)), min(1, max(0, y)))
     }
 
+    override func keyDown(with event: NSEvent) { onKey?(Int(event.keyCode), true) }
+    override func keyUp(with event: NSEvent) { onKey?(Int(event.keyCode), false) }
+
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self); sendTouch(0, event: event) }
     override func mouseDragged(with event: NSEvent) { sendTouch(1, event: event) }
     override func mouseUp(with event: NSEvent) { sendTouch(2, event: event) }
@@ -93,6 +97,8 @@ final class EmulatorViewController: NSViewController {
     private let engine: EngineLoader
     private let status = NSTextField(labelWithString: "QEMU engine not loaded")
     private let machinePopup = NSPopUpButton()
+    private let profilePopup = NSPopUpButton()
+    private let profileDetails = NSTextField(labelWithString: "Boot profile will be selected for the chosen device.")
     private let bootromField = NSTextField(string: "")
     private let nandField = NSTextField(string: "")
     private let nandOverlayField = NSTextField(string: "")
@@ -128,8 +134,19 @@ final class EmulatorViewController: NSViewController {
         let startButton = NSButton(title: "Start Device", target: self, action: #selector(startDevice))
         let stopButton = NSButton(title: "Stop", target: self, action: #selector(stopDevice))
         let screenshotButton = NSButton(title: "Save Screenshot…", target: self, action: #selector(saveScreenshot))
+        let resetButton = NSButton(title: "Reset", target: self, action: #selector(resetDevice))
 
         let pickerRow = NSStackView(views: [machinePopup, loadButton, startButton, stopButton])
+        profilePopup.addItem(withTitle: "Automatic device profile")
+        profilePopup.isEnabled = false
+        profilePopup.target = self
+        profilePopup.action = #selector(profileSelectionChanged)
+        let profileRow = NSStackView(views: [NSTextField(labelWithString: "Boot profile"), profilePopup])
+        profileRow.orientation = .horizontal
+        profileRow.alignment = .centerY
+        profileRow.spacing = 10
+        profileDetails.textColor = .secondaryLabelColor
+        profileDetails.lineBreakMode = .byWordWrapping
         pickerRow.orientation = .horizontal
         pickerRow.alignment = .centerY
         pickerRow.spacing = 10
@@ -146,7 +163,7 @@ final class EmulatorViewController: NSViewController {
         let power = NSButton(title: "Power", target: self, action: #selector(powerButton))
         let volumeDown = NSButton(title: "Volume −", target: self, action: #selector(volumeDownButton))
         let volumeUp = NSButton(title: "Volume +", target: self, action: #selector(volumeUpButton))
-        let buttons = NSStackView(views: [home, power, volumeDown, volumeUp, screenshotButton])
+        let buttons = NSStackView(views: [home, power, volumeDown, volumeUp, resetButton, screenshotButton])
         buttons.orientation = .horizontal
         buttons.spacing = 10
 
@@ -154,7 +171,7 @@ final class EmulatorViewController: NSViewController {
         deviceDetails.lineBreakMode = .byWordWrapping
         status.textColor = .secondaryLabelColor
 
-        let stack = NSStackView(views: [title, subtitle, pickerRow, bootromRow, nandRow, nandOverlayRow, norRow, bootHelp, deviceDetails, display, buttons, status])
+        let stack = NSStackView(views: [title, subtitle, pickerRow, profileRow, profileDetails, bootromRow, nandRow, nandOverlayRow, norRow, bootHelp, deviceDetails, display, buttons, status])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 14
@@ -169,7 +186,8 @@ final class EmulatorViewController: NSViewController {
             stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor, constant: -20),
             display.widthAnchor.constraint(equalTo: stack.widthAnchor),
             display.heightAnchor.constraint(equalToConstant: 330),
-            deviceDetails.widthAnchor.constraint(equalTo: stack.widthAnchor)
+            deviceDetails.widthAnchor.constraint(equalTo: stack.widthAnchor),
+        profileDetails.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
         view = root
         engine.onFrame = { [weak self] data, width, height in
@@ -178,6 +196,7 @@ final class EmulatorViewController: NSViewController {
         display.onTouch = { [weak engine] phase, x, y in
             engine?.touch(phase: phase, x: x, y: y)
         }
+        display.onKey = { [weak engine] keyCode, down in engine?.key(macKeyCode: keyCode, down: down) }
     }
 
     private func makePathRow(label: String, field: NSTextField, action: Selector) -> NSStackView {
@@ -220,6 +239,7 @@ final class EmulatorViewController: NSViewController {
             status.stringValue = String(format: "Loaded qemu-ios API %u.%u · %d supported devices",
                                         engine.apiVersion >> 16, engine.apiVersion & 0xffff, engine.devices.count)
             updateDeviceDetails()
+            updateBootProfiles()
         } catch {
             status.stringValue = error.localizedDescription
         }
@@ -231,7 +251,33 @@ final class EmulatorViewController: NSViewController {
         return engine.devices[index]
     }
 
-    @objc private func machineSelectionChanged() { updateDeviceDetails() }
+    @objc private func machineSelectionChanged() {
+        updateDeviceDetails()
+        updateBootProfiles()
+    }
+
+    private func updateBootProfiles() {
+        guard let device = selectedDevice else { return }
+        profilePopup.removeAllItems()
+        profilePopup.addItem(withTitle: "Automatic — \(device.machine)")
+        if device.machine == "iPod-Touch" {
+            profilePopup.addItem(withTitle: "iPod touch 2G — S5L8720 firmware")
+        }
+        profilePopup.isEnabled = true
+        profilePopup.selectItem(at: 0)
+        profileSelectionChanged()
+    }
+
+    @objc private func profileSelectionChanged() {
+        guard let device = selectedDevice else { return }
+        if profilePopup.titleOfSelectedItem?.contains("iPod touch 2G") == true && device.machine == "iPod-Touch" {
+            profileDetails.stringValue = "S5L8720 profile: select the matching BootROM, physical NAND page directory, a separate writable NAND overlay, and NOR image. Paths remain user-selected."
+            bootHelp.stringValue = "This profile passes bootrom, nand, nandrw and nor machine properties. It does not include firmware files."
+        } else {
+            profileDetails.stringValue = "Automatic profile for \(device.machine): uses QEMU board defaults. Add only firmware files and properties documented for this machine."
+            bootHelp.stringValue = "No verified firmware-property preset exists for this device yet; the app will not guess one."
+        }
+    }
 
     private func updateDeviceDetails() {
         guard let device = selectedDevice else { return }
@@ -280,6 +326,12 @@ final class EmulatorViewController: NSViewController {
                 timer.invalidate()
             }
         }
+    }
+
+    @objc private func resetDevice() {
+        guard engine.isRunning else { status.stringValue = "Start the device before resetting it."; return }
+        engine.reset()
+        status.stringValue = engine.supportsReset ? "Reset requested." : "This QEMU engine does not expose reset support."
     }
 
     @objc private func stopDevice() {
