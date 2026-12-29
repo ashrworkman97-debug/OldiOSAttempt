@@ -15,18 +15,19 @@ enum OldiOSAttemptApp {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
-    private var engine = EngineLoader()
+    private let engine = EngineLoader()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let controller = EmulatorViewController(engine: engine)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
+            contentRect: NSRect(x: 0, y: 0, width: 920, height: 650),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "OldiOSAttempt"
         window.center()
-        window.contentView = EmulatorViewController(engine: engine).view
+        window.contentViewController = controller
         window.makeKeyAndOrderFront(nil)
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
@@ -40,7 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class EmulatorViewController: NSViewController {
     private let engine: EngineLoader
     private let status = NSTextField(labelWithString: "QEMU engine not loaded")
+    private let machinePopup = NSPopUpButton()
+    private let deviceDetails = NSTextField(labelWithString: "Load a compatible qemu-ios engine to see supported devices.")
     private let display = NSView()
+    private var statusTimer: Timer?
 
     init(engine: EngineLoader) {
         self.engine = engine
@@ -54,30 +58,42 @@ final class EmulatorViewController: NSViewController {
         root.wantsLayer = true
         root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
 
-        let heading = NSTextField(labelWithString: "iOS device")
-        heading.font = .boldSystemFont(ofSize: 18)
+        let title = NSTextField(labelWithString: "OldiOSAttempt")
+        title.font = .boldSystemFont(ofSize: 24)
+        let subtitle = NSTextField(labelWithString: "QEMU-based legacy Apple device emulator")
+        subtitle.textColor = .secondaryLabelColor
 
         display.wantsLayer = true
         display.layer?.backgroundColor = NSColor.black.cgColor
-        display.layer?.cornerRadius = 12
+        display.layer?.cornerRadius = 14
 
+        machinePopup.addItem(withTitle: "Load the QEMU engine first")
+        machinePopup.isEnabled = false
+        let loadButton = NSButton(title: "Load Engine", target: self, action: #selector(loadEngine))
+        let startButton = NSButton(title: "Start Device", target: self, action: #selector(startDevice))
+        let stopButton = NSButton(title: "Stop", target: self, action: #selector(stopDevice))
+
+        let pickerRow = NSStackView(views: [machinePopup, loadButton, startButton, stopButton])
+        pickerRow.orientation = .horizontal
+        pickerRow.alignment = .centerY
+        pickerRow.spacing = 10
+
+        let home = NSButton(title: "Home", target: self, action: #selector(homeButton))
+        let power = NSButton(title: "Power", target: self, action: #selector(powerButton))
+        let volumeDown = NSButton(title: "Volume −", target: self, action: #selector(volumeDownButton))
+        let volumeUp = NSButton(title: "Volume +", target: self, action: #selector(volumeUpButton))
+        let buttons = NSStackView(views: [home, power, volumeDown, volumeUp])
+        buttons.orientation = .horizontal
+        buttons.spacing = 10
+
+        deviceDetails.textColor = .secondaryLabelColor
+        deviceDetails.lineBreakMode = .byWordWrapping
         status.textColor = .secondaryLabelColor
 
-        let loadButton = NSButton(title: "Load QEMU Engine", target: self, action: #selector(loadEngine))
-        let homeButton = NSButton(title: "Home", target: self, action: #selector(home))
-        let powerButton = NSButton(title: "Power", target: self, action: #selector(power))
-        let volumeDown = NSButton(title: "Volume −", target: self, action: #selector(volumeDownAction))
-        let volumeUp = NSButton(title: "Volume +", target: self, action: #selector(volumeUpAction))
-
-        let controls = NSStackView(views: [loadButton, homeButton, powerButton, volumeDown, volumeUp])
-        controls.orientation = .horizontal
-        controls.distribution = .fill
-        controls.spacing = 10
-
-        let stack = NSStackView(views: [heading, display, controls, status])
+        let stack = NSStackView(views: [title, subtitle, pickerRow, deviceDetails, display, buttons, status])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 16
+        stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
         display.translatesAutoresizingMaskIntoConstraints = false
 
@@ -85,25 +101,75 @@ final class EmulatorViewController: NSViewController {
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
             stack.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: root.topAnchor, constant: 24),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor, constant: -24),
+            stack.topAnchor.constraint(equalTo: root.topAnchor, constant: 22),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor, constant: -20),
             display.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            display.heightAnchor.constraint(equalToConstant: 480)
+            display.heightAnchor.constraint(equalToConstant: 410),
+            deviceDetails.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
         view = root
+        updateDeviceDetails()
     }
 
     @objc private func loadEngine() {
         do {
             try engine.load()
-            status.stringValue = "Adapter loaded. Machine startup is not implemented yet."
+            machinePopup.removeAllItems()
+            machinePopup.addItems(withTitles: engine.devices.map(\.displayName))
+            machinePopup.isEnabled = true
+            status.stringValue = String(format: "Loaded qemu-ios API %u.%u · %d supported devices",
+                                        engine.apiVersion >> 16, engine.apiVersion & 0xffff, engine.devices.count)
+            updateDeviceDetails()
         } catch {
             status.stringValue = error.localizedDescription
         }
     }
 
-    @objc private func home() { status.stringValue = "Home input requires a running guest." }
-    @objc private func power() { status.stringValue = "Power input requires a running guest." }
-    @objc private func volumeDownAction() { status.stringValue = "Volume input requires a running guest." }
-    @objc private func volumeUpAction() { status.stringValue = "Volume input requires a running guest." }
+    private var selectedDevice: EmulatedDevice? {
+        let index = machinePopup.indexOfSelectedItem
+        guard index >= 0 && index < engine.devices.count else { return nil }
+        return engine.devices[index]
+    }
+
+    private func updateDeviceDetails() {
+        guard let device = selectedDevice else { return }
+        let orientation = device.orientation == 0 ? "portrait" : "landscape"
+        var features = [orientation, device.hasCellular ? "cellular" : nil,
+                        device.hasUSBHost ? "USB host" : nil,
+                        device.hasCompass ? "compass" : nil,
+                        device.hasUSBCharger ? "USB charging" : nil].compactMap { $0 }
+        deviceDetails.stringValue = "Board: \(device.board) · Screen: \(device.width) × \(device.height) · " + features.joined(separator: " · ")
+    }
+
+    @objc private func startDevice() {
+        guard let device = selectedDevice else { return }
+        do {
+            try engine.start(machine: device.machine)
+            status.stringValue = "Starting \(device.machine)…"
+            startStatusPolling()
+        } catch {
+            status.stringValue = error.localizedDescription
+        }
+    }
+
+    private func startStatusPolling() {
+        statusTimer?.invalidate()
+        statusTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            if !self.engine.isRunning {
+                self.status.stringValue = "QEMU process stopped."
+                timer.invalidate()
+            }
+        }
+    }
+
+    @objc private func stopDevice() {
+        engine.stop()
+        status.stringValue = "Stop requested."
+    }
+
+    @objc private func homeButton() { engine.button(0, down: true); engine.button(0, down: false) }
+    @objc private func powerButton() { engine.button(1, down: true); engine.button(1, down: false) }
+    @objc private func volumeUpButton() { engine.button(2, down: true); engine.button(2, down: false) }
+    @objc private func volumeDownButton() { engine.button(3, down: true); engine.button(3, down: false) }
 }
