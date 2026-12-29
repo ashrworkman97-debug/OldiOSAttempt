@@ -64,6 +64,7 @@ final class EngineLoader {
     private var handle: UnsafeMutableRawPointer?
     private var mainFunction: (@convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32)?
     private var buttonFunction: (@convention(c) (Int32, Bool) -> Void)?
+    private var touchFunction: (@convention(c) (Int32, Int32, Double, Double) -> Void)?
     private var quitFunction: (@convention(c) () -> Void)?
     private var readyFunction: (@convention(c) () -> Bool)?
     private var attachFunction: (@convention(c) (@convention(c) (UnsafeMutableRawPointer?) -> Void, UnsafeMutableRawPointer?) -> Void)?
@@ -94,6 +95,7 @@ final class EngineLoader {
         let infoFn: (@convention(c) (Int32) -> UnsafePointer<QemuIosDeviceInfo>?) = try symbol("qemu_ios_device_info_at", as: (@convention(c) (Int32) -> UnsafePointer<QemuIosDeviceInfo>?).self)
         mainFunction = try symbol("qemu_ios_main", as: (@convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32).self)
         buttonFunction = try symbol("qemu_ios_ui_button", as: (@convention(c) (Int32, Bool) -> Void).self)
+        touchFunction = try symbol("qemu_ios_ui_touch", as: (@convention(c) (Int32, Int32, Double, Double) -> Void).self)
         quitFunction = try symbol("qemu_ios_ui_quit", as: (@convention(c) () -> Void).self)
         readyFunction = try symbol("qemu_ios_ui_ready", as: (@convention(c) () -> Bool).self)
         attachFunction = try symbol("qemu_ios_ui_attach", as: (@convention(c) (@convention(c) (UnsafeMutableRawPointer?) -> Void, UnsafeMutableRawPointer?) -> Void).self)
@@ -162,6 +164,11 @@ final class EngineLoader {
         DispatchQueue.main.async { [weak self] in
             self?.onFrame?(data, Int(width), Int(height))
         }
+    }
+
+    func touch(phase: Int32, x: Double, y: Double) {
+        guard readyFunction?() == true else { return }
+        touchFunction?(0, phase, x, y)
     }
 
     func button(_ button: Int32, down: Bool) {
