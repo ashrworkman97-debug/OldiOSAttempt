@@ -141,6 +141,7 @@ final class EngineLoader {
         var machineOption = machine
         if !bootrom.isEmpty { machineOption += ",bootrom=\(bootrom)" }
         if !nand.isEmpty { machineOption += ",nand=\(nand)" }
+        if !nandOverlay.isEmpty { machineOption += ",nandrw=\(nandOverlay)" }
         if !nor.isEmpty { machineOption += ",nor=\(nor)" }
         let arguments = ["qemu-ios", "-M", machineOption, "-audio", "driver=none"]
         let pointers = arguments.map { strdup($0)! }
