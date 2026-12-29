@@ -18,6 +18,9 @@ jobs:
         run: |
           test -x build/OldiOSAttempt.app/Contents/MacOS/OldiOSAttempt
           /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' build/OldiOSAttempt.app/Contents/Info.plist
+      - name: Verify Intel Catalina deployment target
+        run: bash ./scripts/verify-catalina.sh build/OldiOSAttempt.app
+
       - name: Upload app bundle
         uses: actions/upload-artifact@v4
         with:
