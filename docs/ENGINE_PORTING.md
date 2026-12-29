@@ -12,6 +12,8 @@ The current upstream repository is https://github.com/samhenrigold/qemu-ios (the
 - `qemu_ios_main` — starts QEMU on a dedicated background thread.
 - `qemu_ios_ui_ready` — guards guest input until QEMU is running.
 - `qemu_ios_ui_button` — forwards Home, Power, and volume button events.
+- `qemu_ios_ui_key_mac` — optional macOS virtual-keycode forwarding from the macOS extras ABI.
+- `qemu_ios_ui_reset` — optional guest reset control.
 - `qemu_ios_ui_quit` — requests QEMU shutdown.
 
 The C structs and function signatures were checked against the upstream public headers on 2026-12-29. The app intentionally uses the real upstream symbols rather than an invented adapter ABI.
@@ -37,3 +39,10 @@ Next steps:
 ## Runtime safety
 
 QEMU's main loop is started once per process. The UI runs it off the main AppKit thread so the window remains responsive. Input is sent only after the upstream readiness function reports the guest loop is active.
+
+
+## Input, reset, and boot profiles
+
+The AppKit display view forwards key-down and key-up events using NSEvent macOS virtual keycodes through the optional `qemu_ios_ui_key_mac` entry point. The function is resolved optionally because older compatible engine builds may not export it; mouse/touch and hardware buttons remain available. The Reset control similarly uses the upstream `qemu_ios_ui_reset` symbol when exported.
+
+Boot profiles are deliberately conservative. Every discovered machine gets an automatic profile that leaves QEMU's board defaults intact. The documented iPod touch 2G machine (`iPod-Touch`) additionally gets a verified S5L8720 profile that passes `bootrom`, `nand`, `nandrw`, and `nor`. Firmware paths are always selected by the user; no ROMs are bundled and no unverified property sets are guessed for other boards.
