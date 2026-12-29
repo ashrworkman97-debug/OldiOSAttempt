@@ -45,4 +45,4 @@ The upstream dylib build script currently hardcodes a macOS 12.0 deployment targ
 
 Boot media can now be selected in the app. For the documented iPod Touch 2G profile, choose the S5L8720 BootROM file, extracted base NAND directory (containing the NAND page files), a separate writable NAND overlay directory, and NOR image. These are passed as `-M iPod-Touch,bootrom=…,nand=…,nandrw=…,nor=…` with `-audio driver=none`. Keep the base NAND read-only and use a new overlay directory for guest writes. Other machines may require different machine properties; a complete per-model profile catalog is still pending. No firmware or proprietary ROM images are bundled. QEMU can be started only once per app process.
 
-No Apple firmware or proprietary ROMs are included.
+No Apple firmware or proprietary ROMs are included. Keyboard forwarding and reset depend on the optional symbols being present in the loaded engine. The iPod touch 2G preset is the only firmware-property profile currently verified; other machines use QEMU defaults until their properties are documented and checked.
