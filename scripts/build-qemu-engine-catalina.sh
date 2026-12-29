@@ -46,14 +46,11 @@ else
 fi
 
 DYLIB_SCRIPT="$QEMU_DIR/contrib/macos-app/make-dylib-macos.sh"
-grep -q -- '-mmacosx-version-min=12.0' "$DYLIB_SCRIPT" || {
-  echo "Upstream dylib script no longer has the expected 12.0 target; inspect it before patching." >&2
-  exit 1
-}
-if [[ ! -f "$DYLIB_SCRIPT.catalina-backup" ]]; then
-  cp "$DYLIB_SCRIPT" "$DYLIB_SCRIPT.catalina-backup"
-fi
-python3 - "$DYLIB_SCRIPT" <<'PY'
+if grep -q -- '-mmacosx-version-min=12.0' "$DYLIB_SCRIPT"; then
+  if [[ ! -f "$DYLIB_SCRIPT.catalina-backup" ]]; then
+    cp "$DYLIB_SCRIPT" "$DYLIB_SCRIPT.catalina-backup"
+  fi
+  python3 - "$DYLIB_SCRIPT" <<'PY'
 from pathlib import Path
 import sys
 path = Path(sys.argv[1])
@@ -64,6 +61,10 @@ if source.count(old) != 1:
     raise SystemExit(f"Expected exactly one deployment-target flag in {path}")
 path.write_text(source.replace(old, new))
 PY
+elif ! grep -q -- 'mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET:-10.15}"' "$DYLIB_SCRIPT"; then
+  echo "Upstream dylib script has an unrecognized deployment-target setting; inspect it before patching." >&2
+  exit 1
+fi
 
 echo "Building QEMU and relinking libqemu-arm.dylib…"
 (cd "$BUILD_DIR" && ninja qemu-system-arm)
