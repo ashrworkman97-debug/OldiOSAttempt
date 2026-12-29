@@ -6,12 +6,14 @@ A native macOS front end for [qemu-ios](https://github.com/samhenrigold/qemu-ios
 
 - Native AppKit window (not a browser wrapper)
 - Loads the upstream `libqemu-arm.dylib` directly with `dlopen`
-- Checks the qemu-ios C API major version
+- Requires qemu-ios API 2.6+ (framebuffer API support)
 - Discovers supported machine names and screen/feature metadata through the upstream device-info API
 - Starts the QEMU event loop on a background thread
 - Receives and displays copied BGRA framebuffer frames
 - Sends Home, Power, and volume button events through the upstream UI API
 - Stop request through the upstream QEMU UI API
+- File/folder pickers for BootROM/iBoot, NAND directory, and NOR image
+- Passes selected boot media as machine properties to QEMU
 
 ## Target and build
 
@@ -34,6 +36,6 @@ The upstream dylib build script currently hardcodes a macOS 12.0 deployment targ
 
 ## Current limitations
 
-The initial launch uses only `-M <machine>`. Firmware, NAND, storage, and other per-device boot arguments still need to be supplied. A machine may therefore start QEMU without reaching a bootable iOS screen. The QEMU engine can be started only once per app process, as documented upstream.
+Boot media can now be selected in the app. For the documented iPod Touch 2G profile, choose the S5L8720 BootROM file, extracted NAND directory (containing `cs0`–`cs3`), and NOR image. These are passed as `-M iPod-Touch,bootrom=…,nand=…,nor=…`, with `-cpu max -m 2G -audio driver=none`. Other machines may require different machine properties; a complete per-model profile catalog is still pending. No firmware or proprietary ROM images are bundled. QEMU can be started only once per app process.
 
 No Apple firmware or proprietary ROMs are included.
