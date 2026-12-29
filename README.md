@@ -10,7 +10,9 @@ A native macOS front end for [qemu-ios](https://github.com/samhenrigold/qemu-ios
 - Discovers supported machine names and screen/feature metadata through the upstream device-info API
 - Starts the QEMU event loop on a background thread
 - Receives and displays copied BGRA framebuffer frames
-- Sends Home, Power, and volume button events through the upstream UI API
+- Sends Home, Power, volume, and Mac keyboard events through the upstream UI API
+- Reset control using the upstream QEMU reset entry point
+- Per-device boot profile selector: verified iPod touch 2G profile plus safe QEMU-default profiles for other detected machines
 - Stop request through the upstream QEMU UI API
 - File/folder pickers for BootROM, base NAND, writable NAND overlay, and NOR image
 - Passes selected boot media as machine properties to QEMU, including the separate writable NAND overlay (`nandrw`)
