@@ -13,7 +13,10 @@ A native macOS front end for [qemu-ios](https://github.com/samhenrigold/qemu-ios
 - Sends Home, Power, and volume button events through the upstream UI API
 - Stop request through the upstream QEMU UI API
 - File/folder pickers for BootROM, base NAND, writable NAND overlay, and NOR image
-- Passes selected boot media as machine properties to QEMU
+- Passes selected boot media as machine properties to QEMU, including the separate writable NAND overlay (`nandrw`)
+- Validates selected paths before starting and prevents using the same folder for base NAND and its writable overlay
+- Updates board, display resolution, scale, orientation, and hardware capability details when the selected device changes
+- Saves the current emulator display as a PNG screenshot
 
 ## Target and build
 
